@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useDeferredValue, useMemo, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,6 +23,25 @@ type FiltroMultiSelectProps = {
   applyDisabled?: boolean;
 };
 
+const FiltroOpcion = memo(function FiltroOpcion({
+  id,
+  label,
+  checked,
+  onToggle,
+}: {
+  id: string;
+  label: string;
+  checked: boolean;
+  onToggle: (id: string) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <Checkbox checked={checked} onCheckedChange={() => onToggle(id)} />
+      <span className="truncate">{label}</span>
+    </label>
+  );
+});
+
 // El texto de búsqueda vive acá para que escribir no redibuje la tabla de prestaciones.
 export const FiltroMultiSelect = memo(function FiltroMultiSelect({
   options,
@@ -38,12 +57,13 @@ export const FiltroMultiSelect = memo(function FiltroMultiSelect({
   applyDisabled,
 }: FiltroMultiSelectProps) {
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
 
   const filteredOptions = useMemo(() => {
-    const q = search.toLowerCase().trim();
+    const q = deferredSearch.toLowerCase().trim();
     if (!q) return options;
     return options.filter((opt) => opt.label.toLowerCase().includes(q));
-  }, [options, search]);
+  }, [options, deferredSearch]);
 
   return (
     <DropdownMenu>
@@ -62,10 +82,13 @@ export const FiltroMultiSelect = memo(function FiltroMultiSelect({
         />
         <div className="max-h-[320px] overflow-y-auto space-y-2">
           {filteredOptions.map((opt) => (
-            <label key={opt.id} className="flex items-center gap-2 text-sm">
-              <Checkbox checked={selected.includes(opt.id)} onCheckedChange={() => onToggle(opt.id)} />
-              <span className="truncate">{opt.label}</span>
-            </label>
+            <FiltroOpcion
+              key={opt.id}
+              id={opt.id}
+              label={opt.label}
+              checked={selected.includes(opt.id)}
+              onToggle={onToggle}
+            />
           ))}
           {filteredOptions.length === 0 && <p className="text-sm text-muted-foreground">Sin resultados</p>}
         </div>
