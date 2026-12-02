@@ -54,6 +54,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Input as SearchInput } from "@/components/ui/input";
+import { FiltroMultiSelect } from "@/components/prestaciones/FiltroMultiSelect";
 
 interface ServerPaginationInfo {
   page: number;
@@ -581,7 +582,6 @@ export const PrestacionesTable = ({ data, filters, pagination, allPrestadores = 
   const [fechaDesde, setFechaDesde] = useState<string>(filters?.fechaDesde ?? "");
   const [fechaHasta, setFechaHasta] = useState<string>(filters?.fechaHasta ?? "");
   const [pacienteSelected, setPacienteSelected] = useState<string[]>(normalizeStringArray(filters?.pacienteIds));
-  const [pacienteSearch, setPacienteSearch] = useState("");
 
   const [rowSelection, setRowSelection] = useState({});
   const [massEditOpen, setMassEditOpen] = useState(false);
@@ -641,7 +641,6 @@ export const PrestacionesTable = ({ data, filters, pagination, allPrestadores = 
 
   const [tipoFilterSearch, setTipoFilterSearch] = useState('');
   const [pacienteFilterSearch, setPacienteFilterSearch] = useState('');
-  const [prestadorFilterSearch, setPrestadorFilterSearch] = useState('');
   const [prestadorSelected, setPrestadorSelected] = useState<string[]>(normalizeStringArray(filters?.prestadorIds));
   const [estadoFilterSearch, setEstadoFilterSearch] = useState('');
   const [estadoSelected, setEstadoSelected] = useState<string[]>(normalizeStringArray(filters?.estados));
@@ -711,6 +710,23 @@ export const PrestacionesTable = ({ data, filters, pagination, allPrestadores = 
       .map(([id, label]) => ({ id, label: label || 'Prestador sin nombre' }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [enhancedData]);
+
+  const prestadoresFilterOptions = useMemo(
+    () => allPrestadores.map(p => ({ id: p.id, label: `${p.apellido ?? ''} ${p.nombre ?? ''}`.trim() || p.id })),
+    [allPrestadores]
+  );
+
+  const togglePaciente = useCallback((id: string) => {
+    setPacienteSelected((current) =>
+      normalizeStringArray(current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
+    );
+  }, []);
+
+  const togglePrestador = useCallback((id: string) => {
+    setPrestadorSelected((current) =>
+      normalizeStringArray(current.includes(id) ? current.filter((value) => value !== id) : [...current, id])
+    );
+  }, []);
 
   const diasSemanaOptions = useMemo(() => {
     const set = new Set<string>();
@@ -1917,71 +1933,26 @@ export const PrestacionesTable = ({ data, filters, pagination, allPrestadores = 
       </form>
 
       <div className="flex flex-wrap items-center gap-2">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="w-[220px] justify-between">
-              <span className="truncate text-left">
-                {(() => {
-                  if (pacienteSelected.length === 0) return "Beneficiarios...";
-                  if (pacienteSelected.length === 1) {
-                    const option = pacientesOptions.find((opt) => opt.id === pacienteSelected[0]);
-                    return option?.label || "1 seleccionado";
-                  }
-                  return `${pacienteSelected.length} seleccionados`;
-                })()}
-              </span>
-              <ChevronDown className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-72 p-2">
-            <SearchInput
-              placeholder="Buscar beneficiario"
-              value={pacienteSearch}
-              onChange={(e) => setPacienteSearch(e.target.value)}
-              className="mb-2"
-            />
-            <div className="max-h-[320px] overflow-y-auto space-y-2">
-              {pacientesOptions
-                .filter((opt) => opt.label.toLowerCase().includes(pacienteSearch.toLowerCase().trim()))
-                .map((opt) => {
-                  const isChecked = pacienteSelected.includes(opt.id);
-                  return (
-                    <label key={opt.id} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={() => {
-                          setPacienteSelected((current) => {
-                            const next = isChecked
-                              ? current.filter((value) => value !== opt.id)
-                              : [...current, opt.id];
-                            return normalizeStringArray(next);
-                          });
-                        }}
-                      />
-                      <span className="truncate">{opt.label}</span>
-                    </label>
-                  );
-                })}
-              {pacientesOptions.filter((opt) => opt.label.toLowerCase().includes(pacienteSearch.toLowerCase().trim())).length ===
-                0 && <p className="text-sm text-muted-foreground">Sin resultados</p>}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <Button variant="ghost" size="sm" onClick={clearPacienteFilters} disabled={!filters?.pacienteIds?.length}>
-                Limpiar
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={applyPacienteFilters}
-                disabled={
-                  arraysEqual(pacienteSelected, normalizeStringArray(filters?.pacienteIds)) || loading
-                }
-              >
-                Aplicar
-              </Button>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <FiltroMultiSelect
+          options={pacientesOptions}
+          selected={pacienteSelected}
+          onToggle={togglePaciente}
+          triggerLabel={(() => {
+            if (pacienteSelected.length === 0) return "Beneficiarios...";
+            if (pacienteSelected.length === 1) {
+              const option = pacientesOptions.find((opt) => opt.id === pacienteSelected[0]);
+              return option?.label || "1 seleccionado";
+            }
+            return `${pacienteSelected.length} seleccionados`;
+          })()}
+          searchPlaceholder="Buscar beneficiario"
+          triggerClassName="w-[220px]"
+          contentClassName="w-72"
+          onClear={clearPacienteFilters}
+          clearDisabled={!filters?.pacienteIds?.length}
+          onApply={applyPacienteFilters}
+          applyDisabled={arraysEqual(pacienteSelected, normalizeStringArray(filters?.pacienteIds)) || loading}
+        />
         <Input
           placeholder="DNI..."
           className="w-[100px]"
@@ -1990,99 +1961,47 @@ export const PrestacionesTable = ({ data, filters, pagination, allPrestadores = 
             table.getColumn("paciente_documento")?.setFilterValue(event.target.value)
           }
         />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="w-[180px] justify-between">
-              <span className="truncate text-left">
-                {(() => {
-                  if (!prestadorSelected.length) return "Prestadores...";
-                  if (prestadorSelected.length === 1) {
-                    const p = allPrestadores.find(opt => opt.id === prestadorSelected[0]);
-                    const label = p ? `${p.apellido} ${p.nombre}`.trim() : "1 seleccionado";
-                    return label || "1 seleccionado";
-                  }
-                  return `${prestadorSelected.length} seleccionados`;
-                })()}
-              </span>
-              <ChevronDown className="ml-2 h-3.5 w-3.5 text-muted-foreground" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-64 p-2">
-            <Input
-              placeholder="Buscar prestador"
-              value={prestadorFilterSearch}
-              onChange={(e) => setPrestadorFilterSearch(e.target.value)}
-              className="mb-2"
-            />
-            <div className="max-h-[320px] overflow-y-auto space-y-2">
-              {allPrestadores
-                .map(p => ({ id: p.id, label: `${p.apellido ?? ''} ${p.nombre ?? ''}`.trim() || p.id }))
-                .filter(opt => opt.label.toLowerCase().includes(prestadorFilterSearch.toLowerCase().trim()))
-                .map((option) => {
-                  const isChecked = prestadorSelected.includes(option.id);
-                  return (
-                    <label key={option.id} className="flex items-center gap-2 text-sm">
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={() => {
-                          setPrestadorSelected((current) => {
-                            const next = isChecked
-                              ? current.filter((id) => id !== option.id)
-                              : [...current, option.id];
-                            return normalizeStringArray(next);
-                          });
-                        }}
-                      />
-                      <span className="truncate">{option.label}</span>
-                    </label>
-                  );
-                })}
-              {allPrestadores.filter(p =>
-                `${p.apellido ?? ''} ${p.nombre ?? ''}`.trim().toLowerCase().includes(prestadorFilterSearch.toLowerCase().trim())
-              ).length === 0 && (
-                <p className="text-sm text-muted-foreground">Sin resultados</p>
-              )}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPrestadorSelected([]);
-                  applyFiltersToQueryParams({
-                    fechaDesde,
-                    fechaHasta,
-                    pacienteIds: pacienteSelected,
-                    prestadorIds: [],
-                    estados: estadoSelected,
-                  });
-                }}
-                disabled={prestadorSelected.length === 0 && !filters?.prestadorIds?.length}
-              >
-                Limpiar
-              </Button>
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  applyFiltersToQueryParams({
-                    fechaDesde,
-                    fechaHasta,
-                    pacienteIds: pacienteSelected,
-                    prestadorIds: prestadorSelected,
-                    estados: estadoSelected,
-                  });
-                }}
-                disabled={arraysEqual(
-                  normalizeStringArray(prestadorSelected),
-                  normalizeStringArray(filters?.prestadorIds || [])
-                )}
-              >
-                Aplicar
-              </Button>
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <FiltroMultiSelect
+          options={prestadoresFilterOptions}
+          selected={prestadorSelected}
+          onToggle={togglePrestador}
+          triggerLabel={(() => {
+            if (!prestadorSelected.length) return "Prestadores...";
+            if (prestadorSelected.length === 1) {
+              const p = allPrestadores.find(opt => opt.id === prestadorSelected[0]);
+              const label = p ? `${p.apellido} ${p.nombre}`.trim() : "1 seleccionado";
+              return label || "1 seleccionado";
+            }
+            return `${prestadorSelected.length} seleccionados`;
+          })()}
+          searchPlaceholder="Buscar prestador"
+          triggerClassName="w-[180px]"
+          contentClassName="w-64"
+          onClear={() => {
+            setPrestadorSelected([]);
+            applyFiltersToQueryParams({
+              fechaDesde,
+              fechaHasta,
+              pacienteIds: pacienteSelected,
+              prestadorIds: [],
+              estados: estadoSelected,
+            });
+          }}
+          clearDisabled={prestadorSelected.length === 0 && !filters?.prestadorIds?.length}
+          onApply={() => {
+            applyFiltersToQueryParams({
+              fechaDesde,
+              fechaHasta,
+              pacienteIds: pacienteSelected,
+              prestadorIds: prestadorSelected,
+              estados: estadoSelected,
+            });
+          }}
+          applyDisabled={arraysEqual(
+            normalizeStringArray(prestadorSelected),
+            normalizeStringArray(filters?.prestadorIds || [])
+          )}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="w-[160px] justify-between">
